@@ -63,6 +63,13 @@
   * need it).
   */
 
+/* Only the C MPI API is used; skip the C++ bindings (they need libmpi_cxx). */
+#ifndef OMPI_SKIP_MPICXX
+#define OMPI_SKIP_MPICXX 1
+#endif
+#ifndef MPICH_SKIP_MPICXX
+#define MPICH_SKIP_MPICXX 1
+#endif
 #include <mpi.h>
 #include <list>
 #include <new>

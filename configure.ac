@@ -21,7 +21,26 @@ AC_PROG_CC(mpicc)
 AM_PROG_CC_C_O
 
 # C++ is used internally (src/gmr_registry.cc); the ABI is plain C.
+# If the user did not choose a C++ compiler, derive it from the C compiler:
+# mpicc.mpich -> mpicxx.mpich, mpicc -> mpicxx, etc.  Using a bare mpicxx
+# with a different mpicc silently mixes two MPI implementations.
+if test -z "$CXX" ; then
+  armci_cc_base=`basename "$CC"`
+  armci_cc_dir=`dirname "$CC"`
+  case "$armci_cc_base" in
+    *mpicc*)
+      for armci_cxx_name in `echo "$armci_cc_base" | sed 's/mpicc/mpicxx/'` `echo "$armci_cc_base" | sed 's/mpicc/mpic++/'` ; do
+        if test "$armci_cc_dir" != "." ; then armci_cxx_try="$armci_cc_dir/$armci_cxx_name" ; else armci_cxx_try=$armci_cxx_name ; fi
+        if which "$armci_cxx_try" >/dev/null 2>&1 ; then
+          CXX=$armci_cxx_try
+          AC_MSG_NOTICE([using C++ compiler $CXX to match $CC])
+          break
+        fi
+      done ;;
+  esac
+fi
 AC_PROG_CXX([mpicxx])
+
 
 # The C++ code uses only the language, not the C++ runtime library, so that
 # C programs can link against libarmci without it.  That needs RTTI and
@@ -83,6 +102,38 @@ fi
 # in this package (programs that link libarmci elsewhere need it too).
 LIBS="$LIBS $ARMCI_CXXLIBS"
 AC_SUBST([ARMCI_CXXLIBS])
+
+# Check that the C and C++ compilers use the same MPI: build one C and one
+# C++ object that both call MPI, and link them together with the C compiler.
+# Objects built against different MPI implementations will not link.
+AC_MSG_CHECKING([whether C and C++ MPI objects link together with $CC])
+rm -f conftest_c.$OBJEXT conftest_cxx.$OBJEXT
+cat > conftest_c.c <<_ACEOF
+#include <mpi.h>
+int armci_c_side(int *argc, char ***argv) { return MPI_Init(argc, argv); }
+_ACEOF
+cat > conftest_cxx.cc <<_ACEOF
+#define OMPI_SKIP_MPICXX 1
+#define MPICH_SKIP_MPICXX 1
+#include <mpi.h>
+extern "C" int armci_c_side(int *, char ***);
+extern "C" int armci_cxx_side(void) { int r; MPI_Comm_rank(MPI_COMM_WORLD, &r); return r; }
+_ACEOF
+cat > conftest_main.c <<_ACEOF
+#include <mpi.h>
+int armci_c_side(int *, char ***);
+int armci_cxx_side(void);
+int main(int argc, char **argv) { armci_c_side(&argc, &argv); int r = armci_cxx_side(); MPI_Finalize(); return r; }
+_ACEOF
+if $CC $CFLAGS $CPPFLAGS -c conftest_c.c -o conftest_c.$OBJEXT >&AS_MESSAGE_LOG_FD 2>&1 && \
+   $CXX $CXXFLAGS $ARMCI_CXXFLAGS $CPPFLAGS -c conftest_cxx.cc -o conftest_cxx.$OBJEXT >&AS_MESSAGE_LOG_FD 2>&1 && \
+   $CC $CFLAGS $CPPFLAGS conftest_main.c conftest_c.$OBJEXT conftest_cxx.$OBJEXT -o conftest_link$EXEEXT $LDFLAGS $LIBS >&AS_MESSAGE_LOG_FD 2>&1 ; then
+  AC_MSG_RESULT([yes])
+else
+  AC_MSG_RESULT([no])
+  AC_MSG_ERROR([$CC and $CXX appear to use different MPI implementations; set CXX to the MPI C++ wrapper matching $CC])
+fi
+rm -f conftest_c.* conftest_cxx.* conftest_main.* conftest_link$EXEEXT
 
 # automake 1.12 seems to require this, but automake 1.11 doesn't recognize it
 # must come before LT_INIT
