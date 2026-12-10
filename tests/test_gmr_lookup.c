@@ -10,11 +10,18 @@
   * for addresses at and around the edges of every window, for random
   * addresses, and for private (non-window) buffers, on every target process.
   * Finally it does a little real RMA to an interior address of each window.
+  *
+  * With ARMCI_GMR_LOOKUP=pool (and a shm limit) every allocation lives in one
+  * window, so all of them must resolve to the same gmr_t instead of distinct
+  * ones; everything else is checked the same way.  The pool only rejects an
+  * address that is inside its window but not inside a live allocation if
+  * ARMCI_CHECK_POINTERS=1, so the test turns that on for itself in pool mode.
   */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <stdint.h>
 
 #include <mpi.h>
@@ -36,6 +43,7 @@ static int  me, nproc;
 static win_t wins[MAX_WINDOWS];
 static int  nwins = 0;
 static long checks = 0, errors = 0;
+static int  single_window = 0;   /* pool mode: every allocation is in the one window */
 
 /* identical on every process so that collective calls match */
 static unsigned rng_state = 12345u;
@@ -91,7 +99,8 @@ static void check_point(uintptr_t addr, int p, const char *what)
   }
 }
 
-/* Learn which gmr_t each live window maps to, and check the ids are distinct. */
+/* Learn which gmr_t each live window maps to, and check the ids are distinct
+ * (or, in pool mode, all the same). */
 static void refresh_ids(void)
 {
   for (int w = 0; w < nwins; w++) {
@@ -111,7 +120,13 @@ static void refresh_ids(void)
       }
     }
     for (int v = 0; v < w; v++) {
-      if (wins[v].live && wins[v].id == wins[w].id) {
+      if (!wins[v].live || wins[v].id == NULL || wins[w].id == NULL) continue;
+      if (single_window) {
+        if (wins[v].id != wins[w].id) {
+          printf("[%d] windows %d and %d are in different gmr_t in pool mode\n", me, v, w);
+          errors++;
+        }
+      } else if (wins[v].id == wins[w].id) {
         printf("[%d] windows %d and %d share a gmr_t\n", me, v, w);
         errors++;
       }
@@ -195,18 +210,27 @@ static void do_free(int w)
 int main(int argc, char **argv)
 {
   MPI_Init(&argc, &argv);
+
+  /* Pool mode only reports "not in a live allocation" if asked to. */
+  {
+    const char *method = getenv("ARMCI_GMR_LOOKUP");
+    if (method != NULL && strcasecmp(method, "pool") == 0) setenv("ARMCI_CHECK_POINTERS", "1", 0);
+  }
+
   ARMCI_Init();
 
   MPI_Comm_rank(MPI_COMM_WORLD, &me);
   MPI_Comm_size(MPI_COMM_WORLD, &nproc);
 
-  /* In pool mode (ARMCI_GMR_LOOKUP=pool) all allocations share one window, so
-   * "every allocation is its own gmr_t" does not hold; see test_gmr_pool. */
-  if (strcmp(gmr_registry_name(), "pool") == 0) {
-    if (me == 0) printf("SKIP: ARMCI_GMR_LOOKUP=pool has one window (see test_gmr_pool)\n");
-    ARMCI_Finalize();
-    MPI_Finalize();
-    return 77;
+  single_window = (strcmp(gmr_registry_name(), "pool") == 0);
+  if (single_window) {
+    const char *chk = getenv("ARMCI_CHECK_POINTERS");
+    if (chk != NULL && atoi(chk) == 0) {   /* the user asked for no check: misses inside the pool are not promised */
+      if (me == 0) printf("SKIP: pool mode needs ARMCI_CHECK_POINTERS=1\n");
+      ARMCI_Finalize();
+      MPI_Finalize();
+      return 77;
+    }
   }
 
   if (me == 0) printf("Starting ARMCI gmr_lookup test with %d processes\n", nproc);
