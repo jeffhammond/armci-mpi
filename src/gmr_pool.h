@@ -1,0 +1,54 @@
+/*
+ * Copyright (C) 2026. See COPYRIGHT in top-level directory.
+ */
+
+#ifndef HAVE_GMR_POOL_H
+#define HAVE_GMR_POOL_H
+
+#include "gmr.h"
+
+/* Pool mode: ARMCI_Malloc and ARMCI_Free are served from one window that
+ * lives from ARMCI_Init to ARMCI_Finalize, instead of creating one window per
+ * allocation.  The window is sized by ARMCI_Set_shm_limit / ARMCI_SHM_LIMIT
+ * and sub-allocated by a small allocator (see gmr_pool.cc).
+ *
+ * It is selected with ARMCI_GMR_LOOKUP=pool and is only enabled if a shm
+ * limit was set before ARMCI_Init; otherwise ARMCI uses the default
+ * window-per-allocation implementation.  It is the user's responsibility to
+ * choose a limit that is valid for the MPI implementation and large enough
+ * for the application: allocation failure is fatal.
+ *
+ * This interface is plain C; it is implemented in C++ (gmr_pool.cc).
+ */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Collective on ARMCI_GROUP_WORLD.  Creates the pool window if the "pool"
+  * registry was selected; otherwise does nothing. */
+void gmr_pool_init(void);
+
+/** Collective on ARMCI_GROUP_WORLD.  Destroys the pool window (if any).
+  * @return the number of allocations the calling process never freed. */
+int  gmr_pool_finalize(void);
+
+/** True if ARMCI_Malloc / ARMCI_Free use the pool. */
+int  gmr_pool_active(void);
+
+/** ARMCI_Malloc_group for the pool.  Collective on group. */
+int  gmr_pool_malloc(void **base_ptrs, armci_size_t size, ARMCI_Group *group);
+
+/** ARMCI_Free_group for the pool.  Collective on group. */
+int  gmr_pool_free(void *ptr, ARMCI_Group *group);
+
+/** Does ptr point into a live allocation on process proc?  Only meaningful
+  * with ARMCI_CHECK_POINTERS=1, which makes the pool remember the live
+  * allocations of every process; returns 1 if the pool does not do that. */
+int  gmr_pool_valid(void *ptr, int proc);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* HAVE_GMR_POOL_H */

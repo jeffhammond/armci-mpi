@@ -20,6 +20,7 @@
 #include <mpi.h>
 #include <armci.h>
 #include <gmr.h>
+#include <gmr_registry.h>
 
 #define MAX_WINDOWS 400
 #define ROUNDS      60
@@ -198,6 +199,15 @@ int main(int argc, char **argv)
 
   MPI_Comm_rank(MPI_COMM_WORLD, &me);
   MPI_Comm_size(MPI_COMM_WORLD, &nproc);
+
+  /* In pool mode (ARMCI_GMR_LOOKUP=pool) all allocations share one window, so
+   * "every allocation is its own gmr_t" does not hold; see test_gmr_pool. */
+  if (strcmp(gmr_registry_name(), "pool") == 0) {
+    if (me == 0) printf("SKIP: ARMCI_GMR_LOOKUP=pool has one window (see test_gmr_pool)\n");
+    ARMCI_Finalize();
+    MPI_Finalize();
+    return 77;
+  }
 
   if (me == 0) printf("Starting ARMCI gmr_lookup test with %d processes\n", nproc);
 

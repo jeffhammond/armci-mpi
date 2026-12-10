@@ -94,6 +94,7 @@ extern char ARMCII_Shr_buf_methods_str[][10];
 typedef struct {
   int           init_count;             /* Number of times ARMCI_Init has been called                           */
   int           check_overlap;          /* gmr_create aborts if a new window overlaps an existing one (ARMCI_CHECK_OVERLAP) */
+  int           check_pointers;         /* pool mode: gmr_lookup rejects pointers outside live allocations (ARMCI_CHECK_POINTERS) */
   int           debug_alloc;            /* Do extra debuggin on memory allocation                               */
   int           iov_checks;             /* Disable IOV same allocation and overlapping checks                   */
   int           iov_batched_limit;      /* Max number of ops per epoch for BATCHED IOV method                   */

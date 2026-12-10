@@ -9,13 +9,20 @@
   * operation (and is called for private source/destination buffers too, which
   * usually miss), so it must be cheap even when the caches are cold.
   *
-  * The registry is an abstract class with three implementations; one of them
-  * is created at run time (ARMCI_GMR_LOOKUP=index|list|stl, default index):
+  * The registry is an abstract class with four implementations; one of them
+  * is created at run time (ARMCI_GMR_LOOKUP=index|list|stl|pool, default
+  * index):
   *
   *   ListRegistry   windows in a linked list; lookup walks it and returns the
   *                  first match (the original implementation).
   *
   *   StlListRegistry  the same walk over a std::list.
+  *
+  *   PoolRegistry   for pool mode (gmr_pool.cc): there is exactly one window,
+  *                  created at ARMCI_Init, and every allocation lives inside
+  *                  it, so lookup is a single range check.  Needs a shm limit
+  *                  set before ARMCI_Init; without one, "pool" falls back to
+  *                  "index" with a warning.
   *
   *   IndexRegistry  windows in an array, plus one sorted index per target
   *                  process.  The windows of a given process come from
@@ -70,6 +77,7 @@ extern "C" {
 #include <armci_internals.h>
 #include <debug.h>
 #include "gmr_registry.h"
+#include "gmr_pool.h"
 }
 
 #ifdef HAVE_PTHREADS
@@ -285,6 +293,57 @@ public:
 
 private:
   std::list<gmr_t *> items;
+};
+
+/* ------------------------------------------------------------------------- */
+
+/* Pool mode: the registry holds the one pool window (see gmr_pool.cc).  It is
+ * added at ARMCI_Init and removed at ARMCI_Finalize, so nothing here changes
+ * while the application runs and no lock is needed. */
+class PoolRegistry : public Registry {
+public:
+  PoolRegistry() : pool(NULL) {}
+
+  virtual void destroy() {
+    finish();
+    this->~PoolRegistry();
+    free(this);
+  }
+
+  virtual const char *name() const { return "pool"; }
+
+  virtual void add(gmr_t *m) {
+    ARMCII_Assert_msg(pool == NULL, "ARMCI_GMR_LOOKUP=pool: there can be only one window\n");
+    pool = m;
+  }
+
+  virtual void remove(gmr_t *m) {
+    ARMCII_Assert(pool == m);
+    pool = NULL;
+  }
+
+  virtual gmr_t *lookup(void *ptr, int proc) {
+    if (pool == NULL || proc < 0 || proc >= pool->nslices) return NULL;
+
+    /* One unsigned compare: ptr below base wraps around to a huge value. */
+    const uintptr_t off = (uintptr_t) ptr - (uintptr_t) pool->slices[proc].base;
+    if (off >= (uintptr_t) pool->slices[proc].size) return NULL;
+
+    /* Optional (ARMCI_CHECK_POINTERS=1): inside the slab, but is it inside a
+     * live allocation? */
+    if (ARMCII_GLOBAL_STATE.check_pointers && !gmr_pool_valid(ptr, proc)) return NULL;
+
+    return pool;
+  }
+
+  virtual gmr_t *first() { return pool; }
+
+  virtual void for_each(gmr_visit_fn fn, void *ctx) {
+    if (pool != NULL) fn(pool, ctx);
+  }
+
+private:
+  gmr_t *pool;
 };
 
 /* ------------------------------------------------------------------------- */
@@ -531,8 +590,26 @@ void gmr_registry_init(const char *method)
     registry = make_registry<ListRegistry>();
   else if (strcasecmp(method, "stl") == 0)
     registry = make_registry<StlListRegistry>();
+  else if (strcasecmp(method, "pool") == 0) {
+    /* Pool mode needs a shm limit set before ARMCI_Init, and a window type
+     * that can be sized by the limit (not MEMKIND, whose pool is the limit). */
+    const char *why = NULL;
+    if (ARMCII_GLOBAL_STATE.memory_limit == 0)
+      why = "needs ARMCI_SHM_LIMIT or ARMCI_Set_shm_limit before ARMCI_Init";
+#ifdef HAVE_MEMKIND_H
+    else if (ARMCII_GLOBAL_STATE.use_win_allocate == ARMCII_MEMKIND_WINDOW_TYPE)
+      why = "does not support MEMKIND windows";
+#endif
+    if (why != NULL) {
+      if (ARMCI_GROUP_WORLD.rank == 0)
+        ARMCII_Warning("ARMCI_GMR_LOOKUP=pool %s; using the window-per-allocation implementation instead\n", why);
+      registry = make_registry<IndexRegistry>();
+    } else {
+      registry = make_registry<PoolRegistry>();
+    }
+  }
   else
-    ARMCII_Error("ARMCI_GMR_LOOKUP must be \"index\", \"list\" or \"stl\" (got \"%s\")\n", method);
+    ARMCII_Error("ARMCI_GMR_LOOKUP must be \"index\", \"list\", \"stl\" or \"pool\" (got \"%s\")\n", method);
 }
 
 void gmr_registry_finalize(void)

@@ -8,6 +8,7 @@
 #include <debug.h>
 #include <gmr.h>
 #include <gmr_registry.h>
+#include <gmr_pool.h>
 
 #include <stdint.h>
 #include <stdio.h>
@@ -412,6 +413,10 @@ void gmr_destroy(gmr_t *mreg, ARMCI_Group *group) {
   */
 int gmr_destroy_all(void) {
   int count = 0;
+
+  /* Pool mode: the one window is not a leak; the allocations in it that were
+   * never freed are. */
+  count += gmr_pool_finalize();
 
   gmr_t *mreg;
   while ((mreg = gmr_registry_first()) != NULL) {

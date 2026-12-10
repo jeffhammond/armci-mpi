@@ -7,6 +7,7 @@
 #include <debug.h>
 #include <gmr.h>
 #include <gmr_registry.h>
+#include <gmr_pool.h>
 
 #ifdef ENABLE_PROGRESS
 #ifdef HAVE_PTHREADS
@@ -275,8 +276,8 @@ int PARMCI_Init_thread_comm(int armci_requested, MPI_Comm comm) {
 
   /* Check for debugging flags */
 
-  gmr_registry_init(ARMCII_Getenv("ARMCI_GMR_LOOKUP"));
   ARMCII_GLOBAL_STATE.check_overlap = ARMCII_Getenv_bool("ARMCI_CHECK_OVERLAP", 0);
+  ARMCII_GLOBAL_STATE.check_pointers = ARMCII_Getenv_bool("ARMCI_CHECK_POINTERS", 0);
   ARMCII_GLOBAL_STATE.debug_alloc = ARMCII_Getenv_bool("ARMCI_DEBUG_ALLOC", 0);
   {
     int junk;
@@ -430,8 +431,10 @@ int PARMCI_Init_thread_comm(int armci_requested, MPI_Comm comm) {
    * - volatile memory pool in the case of MEMKIND
    *
    * The default must be zero to not break backwards compatibility, although
-   * NWChem should always set a value using ARMCI_Set_shm_limit.  */
-  ARMCII_GLOBAL_STATE.memory_limit=ARMCII_Getenv_long("ARMCI_SHM_LIMIT", 0);
+   * NWChem should always set a value using ARMCI_Set_shm_limit.  A limit set
+   * with ARMCI_Set_shm_limit before ARMCI_Init is kept unless the
+   * environment variable overrides it.  */
+  ARMCII_GLOBAL_STATE.memory_limit=ARMCII_Getenv_long("ARMCI_SHM_LIMIT", ARMCII_GLOBAL_STATE.memory_limit);
 
   /* Poke the MPI progress engine at the end of nonblocking (NB) calls */
   ARMCII_GLOBAL_STATE.explicit_nb_progress=ARMCII_Getenv_bool("ARMCI_EXPLICIT_NB_PROGRESS", 1);
@@ -540,6 +543,11 @@ int PARMCI_Init_thread_comm(int armci_requested, MPI_Comm comm) {
       }
   }
 #endif
+
+  /* Everything that gmr_create looks at is known now.  The registry must exist
+   * before the first window; in pool mode that window is created here. */
+  gmr_registry_init(ARMCII_Getenv("ARMCI_GMR_LOOKUP"));
+  gmr_pool_init();
 
   ARMCII_GLOBAL_STATE.init_count++;
 
@@ -670,6 +678,9 @@ int PARMCI_Init_thread_comm(int armci_requested, MPI_Comm comm) {
       printf("  NONCOLLECTIVE_GROUPS   = %s\n", ARMCII_GLOBAL_STATE.noncollective_groups   ? "TRUE" : "FALSE");
       printf("  CACHE_RANK_TRANSLATION = %s\n", ARMCII_GLOBAL_STATE.cache_rank_translation ? "TRUE" : "FALSE");
       printf("  DEBUG_ALLOC            = %s\n", ARMCII_GLOBAL_STATE.debug_alloc            ? "TRUE" : "FALSE");
+      printf("  GMR_LOOKUP             = %s\n", gmr_registry_name());
+      printf("  CHECK_OVERLAP          = %s\n", ARMCII_GLOBAL_STATE.check_overlap          ? "TRUE" : "FALSE");
+      printf("  CHECK_POINTERS         = %s\n", ARMCII_GLOBAL_STATE.check_pointers         ? "TRUE" : "FALSE");
       printf("\n");
       fflush(NULL);
     }

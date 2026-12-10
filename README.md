@@ -135,12 +135,36 @@ Boolean environment variables are enabled when set to a value beginning with
 
   Enable extra status output from ARMCI-MPI.
 
-`ARMCI_GMR_LOOKUP` (string: index, list, stl)
+`ARMCI_GMR_LOOKUP` (string: index, list, stl, pool)
 
   How the address of a one-sided operation is mapped to its window.
   `index` (default) uses a sorted per-process address index; `list` walks a
   linked list of windows (the original method); `stl` is the same walk over a
   `std::list`.
+
+  `pool` creates a single window of `ARMCI_SHM_LIMIT` bytes per process in
+  `ARMCI_Init`, keeps it until `ARMCI_Finalize`, and sub-allocates
+  `ARMCI_Malloc` from it, so the lookup is one range check and there is one
+  window to flush.  It is only enabled if a limit was set before
+  `ARMCI_Init`, either with `ARMCI_SHM_LIMIT` or with `ARMCI_Set_shm_limit`
+  (the environment variable wins if both are set).  Without one, ARMCI-MPI
+  warns and uses `index`.  Choosing a limit that MPI accepts and that is large
+  enough for the application is the user's responsibility: if the pool is
+  exhausted, ARMCI aborts.  `ARMCI_Malloc_local` is not affected.
+
+`ARMCI_SHM_LIMIT` (integer, bytes)
+
+  Per-process limit on ARMCI shared memory; see `ARMCI_Set_shm_limit`.  It
+  sizes the pool of `ARMCI_GMR_LOOKUP=pool` and the MEMKIND pool.  Default 0,
+  no limit.
+
+`ARMCI_CHECK_POINTERS` (boolean)
+
+  Only with `ARMCI_GMR_LOOKUP=pool`: remember every live allocation of every
+  process so that a pointer that is inside the pool but not inside a live
+  allocation (use after free, or past the end) is rejected like any invalid
+  pointer.  Costs one more `MPI_Allgather` per `ARMCI_Free` and memory
+  proportional to the number of live allocations.  Default off.
 
 `ARMCI_CHECK_OVERLAP` (boolean)
 
