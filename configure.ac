@@ -7,7 +7,7 @@ AC_PREREQ(2.62)
 AC_INIT([armci],[0.1])
 AC_CONFIG_AUX_DIR(m4)
 AC_CONFIG_MACRO_DIR(m4)
-AM_INIT_AUTOMAKE([-Wall -Werror foreign 1.11 color-tests parallel-tests subdir-objects])
+AM_INIT_AUTOMAKE([-Wall -Wno-override -Werror foreign 1.11 color-tests parallel-tests subdir-objects])
 
 LT_PREREQ([2.2.6])
 
@@ -67,8 +67,7 @@ fi
 rm -f conftest_rt.cc conftest_rt.$OBJEXT
 if test "x$ARMCI_CXXLIBS" = "xunknown"; then
   AC_MSG_RESULT([unknown])
-  AC_MSG_WARN([cannot link C++ objects from C; add the C++ runtime to LIBS by hand if linking fails])
-  ARMCI_CXXLIBS=
+  AC_MSG_ERROR([C programs cannot link objects built by $CXX (even with -lstdc++ or -lc++), so this C++ compiler is not supported; set CXX to another one (e.g. mpicxx wrapping g++ or clang++)])
 elif test -z "$ARMCI_CXXLIBS"; then
   AC_MSG_RESULT([none])
 else
