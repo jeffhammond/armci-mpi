@@ -79,6 +79,9 @@ elif test -z "$ARMCI_CXXLIBS"; then
 else
   AC_MSG_RESULT([$ARMCI_CXXLIBS])
 fi
+# libtool does not record it in libarmci.la, so add it to LIBS for every link
+# in this package (programs that link libarmci elsewhere need it too).
+LIBS="$LIBS $ARMCI_CXXLIBS"
 AC_SUBST([ARMCI_CXXLIBS])
 
 # automake 1.12 seems to require this, but automake 1.11 doesn't recognize it

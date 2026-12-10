@@ -39,11 +39,9 @@ libarmci_la_SOURCES = src/buffer.c        \
                       src/armci-memdev.c  \
                       src/parmci.c
 
-libarmci_la_LIBADD = $(ARMCI_CXXLIBS)
 libarmci_la_LDFLAGS = -version-info $(libarmci_abi_version)
 
 libarmcii_la_SOURCES = $(libarmci_la_SOURCES)
-libarmcii_la_LIBADD = $(ARMCI_CXXLIBS)
 libarmcii_la_LDFLAGS = $(libarmci_abi_version)
 
 include_HEADERS = src/armci.h src/armcix.h src/message.h src/mp3.h src/armciconf.h
