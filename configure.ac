@@ -23,6 +23,25 @@ AM_PROG_CC_C_O
 # C++ is used internally (src/gmr_registry.cc); the ABI is plain C.
 AC_PROG_CXX([mpicxx])
 
+# The C++ code uses only the language, not the C++ runtime library, so that
+# C programs can link against libarmci without it.  That needs RTTI and
+# exceptions to be off (vtables would otherwise reference the runtime).
+AC_LANG_PUSH([C++])
+ARMCI_CXXFLAGS=
+for flag in "-fno-rtti -fno-exceptions" "--no_rtti --no_exceptions" ; do
+  AC_MSG_CHECKING([whether $CXX accepts $flag])
+  armci_save_CXXFLAGS=$CXXFLAGS
+  CXXFLAGS="$CXXFLAGS $flag"
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[struct A { virtual int f() { return 1; } };]],
+                                     [[A a; return a.f() - 1;]])],
+                    [AC_MSG_RESULT([yes]); ARMCI_CXXFLAGS=$flag],
+                    [AC_MSG_RESULT([no])])
+  CXXFLAGS=$armci_save_CXXFLAGS
+  test -n "$ARMCI_CXXFLAGS" && break
+done
+AC_LANG_POP([C++])
+AC_SUBST([ARMCI_CXXFLAGS])
+
 # automake 1.12 seems to require this, but automake 1.11 doesn't recognize it
 # must come before LT_INIT
 m4_ifdef([AM_PROG_AR],[AM_PROG_AR])
