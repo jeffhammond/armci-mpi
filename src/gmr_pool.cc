@@ -298,7 +298,7 @@ int gmr_pool_malloc(void **base_ptrs, armci_size_t size, ARMCI_Group *group)
   pool->unlock();
 
   if (p == NULL && size > 0) {
-    ARMCII_Error("ARMCI_Malloc: the shared memory pool is exhausted: %lu bytes requested, "
+    ARMCII_Error("gmr_pool_active: the shared memory pool is exhausted: %lu bytes requested, "
                  "largest free block is %lu bytes, ARMCI_SHM_LIMIT is %lu bytes\n",
                  (unsigned long) size, (unsigned long) largest,
                  (unsigned long) ARMCII_GLOBAL_STATE.memory_limit);
