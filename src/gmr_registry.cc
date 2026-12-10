@@ -55,7 +55,7 @@
   */
 
 #include <mpi.h>
-#include <new>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -71,6 +71,11 @@ extern "C" {
 #ifdef HAVE_PTHREADS
 #  include <pthread.h>
 #endif
+
+/* Placement new, declared here instead of including <new>: with -I. on a
+ * case-insensitive file system, <new> pulls in <version>, which resolves to
+ * the VERSION file of this package. */
+inline void *operator new(size_t, void *where) throw() { return where; }
 
 namespace {
 
