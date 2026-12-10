@@ -7,7 +7,7 @@ AC_PREREQ(2.62)
 AC_INIT([armci],[0.1])
 AC_CONFIG_AUX_DIR(m4)
 AC_CONFIG_MACRO_DIR(m4)
-AM_INIT_AUTOMAKE([-Wall -Wno-override -Werror foreign 1.11 color-tests parallel-tests subdir-objects])
+AM_INIT_AUTOMAKE([-Wall -Werror foreign 1.11 color-tests parallel-tests subdir-objects])
 
 LT_PREREQ([2.2.6])
 
@@ -92,8 +92,8 @@ PAC_POP_FLAG(CFLAGS)
 m4_ifdef([AM_SILENT_RULES], [AM_SILENT_RULES([yes])])
 
 ## Version checks
-if test -s "$srcdir/VERSION" ; then
-    . $srcdir/VERSION
+if test -s "$srcdir/ARMCIMPI_VERSION" ; then
+    . $srcdir/ARMCIMPI_VERSION
 else
     AC_MSG_ERROR([Version information not found. Configuration aborted.])
 fi

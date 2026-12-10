@@ -4,12 +4,9 @@
 
 ACLOCAL_AMFLAGS = -I m4
 AM_CPPFLAGS = -I$(top_srcdir)/src
-# Automake's default adds -I. ; on a case-insensitive file system the C++
-# standard header <version> would then resolve to the VERSION file here.
-DEFAULT_INCLUDES = -I$(top_builddir)/src
 AM_CXXFLAGS = $(ARMCI_CXXFLAGS)
 
-EXTRA_DIST = VERSION
+EXTRA_DIST = ARMCIMPI_VERSION
 
 lib_LTLIBRARIES = libarmci.la
 
