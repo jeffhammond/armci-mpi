@@ -47,10 +47,16 @@ AC_SUBST([ARMCI_CXXFLAGS])
 # object as it is, and if not, which C++ runtime library to add.
 AC_MSG_CHECKING([for the C++ runtime library needed by C programs])
 cat > conftest_rt.cc <<_ACEOF
+#include <list>
 struct A { virtual int f() { return 1; } };
 struct B : A { virtual int f() { return 2; } };
 static B b;
-extern "C" int armci_cxx_probe(void) { A *a = new B; int r = a->f() + b.f(); delete a; return r; }
+extern "C" int armci_cxx_probe(int n) {
+  std::list<int> l;
+  for (int i = 0; i < n; i++) l.push_back(i);
+  A *a = &b;
+  return (int) l.size() + a->f();
+}
 _ACEOF
 ARMCI_CXXLIBS=unknown
 if $CXX $CXXFLAGS $ARMCI_CXXFLAGS -c conftest_rt.cc -o conftest_rt.$OBJEXT 2>&AS_MESSAGE_LOG_FD; then
@@ -58,7 +64,7 @@ if $CXX $CXXFLAGS $ARMCI_CXXFLAGS -c conftest_rt.cc -o conftest_rt.$OBJEXT 2>&AS
   AC_LANG_PUSH([C])
   for armci_rt in "" "-lstdc++" "-lc++" ; do
     LIBS="conftest_rt.$OBJEXT $armci_rt $armci_save_LIBS"
-    AC_LINK_IFELSE([AC_LANG_PROGRAM([[int armci_cxx_probe(void);]], [[return armci_cxx_probe() - 1;]])],
+    AC_LINK_IFELSE([AC_LANG_PROGRAM([[int armci_cxx_probe(int);]], [[return armci_cxx_probe(1) - 1;]])],
                    [ARMCI_CXXLIBS=$armci_rt; break])
   done
   AC_LANG_POP([C])
