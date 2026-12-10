@@ -135,6 +135,13 @@ Boolean environment variables are enabled when set to a value beginning with
 
   Enable extra status output from ARMCI-MPI.
 
+`ARMCI_GMR_LOOKUP` (string: index, list, stl)
+
+  How the address of a one-sided operation is mapped to its window.
+  `index` (default) uses a sorted per-process address index; `list` walks a
+  linked list of windows (the original method); `stl` is the same walk over a
+  `std::list`.
+
 `ARMCI_CHECK_OVERLAP` (boolean)
 
   Abort in window creation if a new window overlaps an existing one on the

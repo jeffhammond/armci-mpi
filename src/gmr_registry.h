@@ -17,6 +17,7 @@
  *            (the default; fast gmr_lookup, see gmr_registry.cc)
  *   "list"   windows in a linked list; gmr_lookup walks it (the original
  *            implementation)
+ *   "stl"    the same walk over a std::list
  *
  * gmr_lookup() itself is declared in gmr.h.
  */
@@ -27,7 +28,7 @@ extern "C" {
 
 typedef void (*gmr_visit_fn)(gmr_t *mreg, void *ctx);
 
-/** Choose and create the registry: "index", "list" or NULL (the default).
+/** Choose and create the registry: "index", "list", "stl" or NULL (the default).
   * Aborts on an unknown name.  Does nothing if a registry already exists. */
 void        gmr_registry_init(const char *method);
 /** Free the registry (it must be empty). */

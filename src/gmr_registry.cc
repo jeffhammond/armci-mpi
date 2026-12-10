@@ -9,11 +9,13 @@
   * operation (and is called for private source/destination buffers too, which
   * usually miss), so it must be cheap even when the caches are cold.
   *
-  * The registry is an abstract class with two implementations; one of them is
-  * created at run time (ARMCI_GMR_LOOKUP=index|list, default index):
+  * The registry is an abstract class with three implementations; one of them
+  * is created at run time (ARMCI_GMR_LOOKUP=index|list|stl, default index):
   *
   *   ListRegistry   windows in a linked list; lookup walks it and returns the
   *                  first match (the original implementation).
+  *
+  *   StlListRegistry  the same walk over a std::list.
   *
   *   IndexRegistry  windows in an array, plus one sorted index per target
   *                  process.  The windows of a given process come from
@@ -47,14 +49,16 @@
   * window).  Make it thread-local and tag it with the index generation so that
   * every entry is discarded after any window is added or removed.
   *
-  * Implementation notes: only the C++ language is used here, not the C++
-  * library (no STL, exceptions or RTTI), and the classes have no pure virtual
-  * functions or virtual destructors, so that the C-only parts of the library
-  * and its users need no C++ runtime.  Objects are created with placement new
-  * and released through the virtual destroy().
+  * Implementation notes: the classes have no pure virtual functions or virtual
+  * destructors; objects are created with placement new and released through
+  * the virtual destroy().  Only StlListRegistry needs the C++ library (and
+  * with it the C++ runtime, which configure adds to the link when C programs
+  * need it).
   */
 
 #include <mpi.h>
+#include <list>
+#include <new>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -71,11 +75,6 @@ extern "C" {
 #ifdef HAVE_PTHREADS
 #  include <pthread.h>
 #endif
-
-/* Placement new, declared here instead of including <new>: with -I. on a
- * case-insensitive file system, <new> pulls in <version>, which resolves to
- * the VERSION file of this package. */
-inline void *operator new(size_t, void *where) throw() { return where; }
 
 namespace {
 
@@ -214,6 +213,78 @@ public:
 
 private:
   gmr_t *head, *tail;
+};
+
+/* ------------------------------------------------------------------------- */
+
+/* The same as ListRegistry, but on top of std::list. */
+class StlListRegistry : public Registry {
+public:
+  StlListRegistry() {}
+
+  virtual void destroy() {
+    finish();
+    this->~StlListRegistry();
+    free(this);
+  }
+
+  virtual const char *name() const { return "stl"; }
+
+  virtual void add(gmr_t *m) {
+    lock();
+    items.push_back(m);
+    unlock();
+  }
+
+  virtual void remove(gmr_t *m) {
+    lock();
+    items.remove(m);
+    unlock();
+  }
+
+  virtual gmr_t *lookup(void *ptr, int proc) {
+    gmr_t *found = NULL;
+    lock();
+    for (std::list<gmr_t *>::const_iterator it = items.begin(); it != items.end(); ++it) {
+      const gmr_t *m = *it;
+      ARMCII_Assert(proc < m->nslices);
+      if (proc < m->nslices) {
+        const uint8_t   *base = (const uint8_t *) m->slices[proc].base;
+        const gmr_size_t size = m->slices[proc].size;
+        if ((uint8_t *) ptr >= base && (uint8_t *) ptr < base + size) {
+          found = *it;
+          break;
+        }
+      }
+    }
+    unlock();
+    return found;
+  }
+
+  virtual gmr_t *first() {
+    lock();
+    gmr_t *m = items.empty() ? NULL : items.front();
+    unlock();
+    return m;
+  }
+
+  virtual void for_each(gmr_visit_fn fn, void *ctx) {
+    if (!locking()) {
+      for (std::list<gmr_t *>::const_iterator it = items.begin(); it != items.end(); ++it) fn(*it, ctx);
+      return;
+    }
+    lock();
+    const int cnt = (int) items.size();
+    gmr_t **v = snapshot_alloc(cnt);
+    int k = 0;
+    for (std::list<gmr_t *>::const_iterator it = items.begin(); it != items.end(); ++it) v[k++] = *it;
+    unlock();
+    visit(v, cnt, fn, ctx);
+    free(v);
+  }
+
+private:
+  std::list<gmr_t *> items;
 };
 
 /* ------------------------------------------------------------------------- */
@@ -458,8 +529,10 @@ void gmr_registry_init(const char *method)
     registry = make_registry<IndexRegistry>();
   else if (strcasecmp(method, "list") == 0)
     registry = make_registry<ListRegistry>();
+  else if (strcasecmp(method, "stl") == 0)
+    registry = make_registry<StlListRegistry>();
   else
-    ARMCII_Error("ARMCI_GMR_LOOKUP must be \"index\" or \"list\" (got \"%s\")\n", method);
+    ARMCII_Error("ARMCI_GMR_LOOKUP must be \"index\", \"list\" or \"stl\" (got \"%s\")\n", method);
 }
 
 void gmr_registry_finalize(void)

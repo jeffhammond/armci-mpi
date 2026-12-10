@@ -50,7 +50,7 @@ cat > conftest_rt.cc <<_ACEOF
 struct A { virtual int f() { return 1; } };
 struct B : A { virtual int f() { return 2; } };
 static B b;
-extern "C" int armci_cxx_probe(void) { A *a = &b; return a->f(); }
+extern "C" int armci_cxx_probe(void) { A *a = new B; int r = a->f() + b.f(); delete a; return r; }
 _ACEOF
 ARMCI_CXXLIBS=unknown
 if $CXX $CXXFLAGS $ARMCI_CXXFLAGS -c conftest_rt.cc -o conftest_rt.$OBJEXT 2>&AS_MESSAGE_LOG_FD; then
