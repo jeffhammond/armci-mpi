@@ -42,6 +42,40 @@ done
 AC_LANG_POP([C++])
 AC_SUBST([ARMCI_CXXFLAGS])
 
+# Some C++ compilers (e.g. nvc++) still emit RTTI for classes with virtual
+# functions whatever the flags.  Find out whether a C program can link such an
+# object as it is, and if not, which C++ runtime library to add.
+AC_MSG_CHECKING([for the C++ runtime library needed by C programs])
+cat > conftest_rt.cc <<_ACEOF
+struct A { virtual int f() { return 1; } };
+struct B : A { virtual int f() { return 2; } };
+static B b;
+extern "C" int armci_cxx_probe(void) { A *a = &b; return a->f(); }
+_ACEOF
+ARMCI_CXXLIBS=unknown
+if $CXX $CXXFLAGS $ARMCI_CXXFLAGS -c conftest_rt.cc -o conftest_rt.$OBJEXT 2>&AS_MESSAGE_LOG_FD; then
+  armci_save_LIBS=$LIBS
+  AC_LANG_PUSH([C])
+  for armci_rt in "" "-lstdc++" "-lc++" ; do
+    LIBS="conftest_rt.$OBJEXT $armci_rt $armci_save_LIBS"
+    AC_LINK_IFELSE([AC_LANG_PROGRAM([[int armci_cxx_probe(void);]], [[return armci_cxx_probe() - 1;]])],
+                   [ARMCI_CXXLIBS=$armci_rt; break])
+  done
+  AC_LANG_POP([C])
+  LIBS=$armci_save_LIBS
+fi
+rm -f conftest_rt.cc conftest_rt.$OBJEXT
+if test "x$ARMCI_CXXLIBS" = "xunknown"; then
+  AC_MSG_RESULT([unknown])
+  AC_MSG_WARN([cannot link C++ objects from C; add the C++ runtime to LIBS by hand if linking fails])
+  ARMCI_CXXLIBS=
+elif test -z "$ARMCI_CXXLIBS"; then
+  AC_MSG_RESULT([none])
+else
+  AC_MSG_RESULT([$ARMCI_CXXLIBS])
+fi
+AC_SUBST([ARMCI_CXXLIBS])
+
 # automake 1.12 seems to require this, but automake 1.11 doesn't recognize it
 # must come before LT_INIT
 m4_ifdef([AM_PROG_AR],[AM_PROG_AR])
