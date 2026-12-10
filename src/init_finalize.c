@@ -678,7 +678,22 @@ int PARMCI_Init_thread_comm(int armci_requested, MPI_Comm comm) {
       printf("  NONCOLLECTIVE_GROUPS   = %s\n", ARMCII_GLOBAL_STATE.noncollective_groups   ? "TRUE" : "FALSE");
       printf("  CACHE_RANK_TRANSLATION = %s\n", ARMCII_GLOBAL_STATE.cache_rank_translation ? "TRUE" : "FALSE");
       printf("  DEBUG_ALLOC            = %s\n", ARMCII_GLOBAL_STATE.debug_alloc            ? "TRUE" : "FALSE");
-      printf("  GMR_LOOKUP             = %s\n", gmr_registry_name());
+      {
+        const char *requested = ARMCII_Getenv("ARMCI_GMR_LOOKUP");
+        const char *why       = gmr_registry_fallback_reason();
+        if (why != NULL)
+          printf("  GMR_LOOKUP             = %s (%s was requested but %s)\n", gmr_registry_name(), requested, why);
+        else
+          printf("  GMR_LOOKUP             = %s\n", gmr_registry_name());
+
+        if (gmr_pool_active())
+          printf("  GMR_POOL               = ACTIVE (one window of %zu bytes per process for the whole run)\n",
+                 (size_t) ARMCII_GLOBAL_STATE.memory_limit);
+        else if (why != NULL)
+          printf("  GMR_POOL               = INACTIVE (%s)\n", why);
+        else
+          printf("  GMR_POOL               = INACTIVE (one window per allocation; select it with ARMCI_GMR_LOOKUP=pool and a shm limit)\n");
+      }
       printf("  CHECK_OVERLAP          = %s\n", ARMCII_GLOBAL_STATE.check_overlap          ? "TRUE" : "FALSE");
       printf("  CHECK_POINTERS         = %s\n", ARMCII_GLOBAL_STATE.check_pointers         ? "TRUE" : "FALSE");
       printf("\n");

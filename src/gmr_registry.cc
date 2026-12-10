@@ -572,6 +572,7 @@ static Registry *make_registry()
 }
 
 Registry *registry = NULL;
+const char *fallback_reason = NULL;     /* why "pool" was not used, if it was not */
 
 } /* namespace */
 
@@ -601,6 +602,7 @@ void gmr_registry_init(const char *method)
       why = "does not support MEMKIND windows";
 #endif
     if (why != NULL) {
+      fallback_reason = why;
       if (ARMCI_GROUP_WORLD.rank == 0)
         ARMCII_Warning("ARMCI_GMR_LOOKUP=pool %s; using the window-per-allocation implementation instead\n", why);
       registry = make_registry<IndexRegistry>();
@@ -623,6 +625,11 @@ void gmr_registry_finalize(void)
 const char *gmr_registry_name(void)
 {
   return (registry != NULL) ? registry->name() : "none";
+}
+
+const char *gmr_registry_fallback_reason(void)
+{
+  return fallback_reason;
 }
 
 void gmr_registry_add(gmr_t *mreg)

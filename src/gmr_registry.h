@@ -36,6 +36,8 @@ void        gmr_registry_init(const char *method);
 /** Free the registry (it must be empty). */
 void        gmr_registry_finalize(void);
 const char *gmr_registry_name(void);
+/** If a method was requested but another one is in use, why (else NULL). */
+const char *gmr_registry_fallback_reason(void);
 
 void        gmr_registry_add(gmr_t *mreg);
 void        gmr_registry_remove(gmr_t *mreg);
