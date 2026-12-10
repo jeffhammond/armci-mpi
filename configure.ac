@@ -20,6 +20,9 @@ PAC_PUSH_FLAG(CFLAGS)
 AC_PROG_CC(mpicc)
 AM_PROG_CC_C_O
 
+# C++ is used internally (src/gmr_registry.cc); the ABI is plain C.
+AC_PROG_CXX([mpicxx])
+
 # automake 1.12 seems to require this, but automake 1.11 doesn't recognize it
 # must come before LT_INIT
 m4_ifdef([AM_PROG_AR],[AM_PROG_AR])

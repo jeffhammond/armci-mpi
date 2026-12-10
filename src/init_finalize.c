@@ -6,6 +6,7 @@
 #include <armci_internals.h>
 #include <debug.h>
 #include <gmr.h>
+#include <gmr_registry.h>
 
 #ifdef ENABLE_PROGRESS
 #ifdef HAVE_PTHREADS
@@ -274,6 +275,7 @@ int PARMCI_Init_thread_comm(int armci_requested, MPI_Comm comm) {
 
   /* Check for debugging flags */
 
+  gmr_registry_init(ARMCII_Getenv("ARMCI_GMR_LOOKUP"));
   ARMCII_GLOBAL_STATE.check_overlap = ARMCII_Getenv_bool("ARMCI_CHECK_OVERLAP", 0);
   ARMCII_GLOBAL_STATE.debug_alloc = ARMCII_Getenv_bool("ARMCI_DEBUG_ALLOC", 0);
   {

@@ -18,6 +18,7 @@ libarmci_la_SOURCES = src/buffer.c        \
                       src/internals.c     \
                       src/malloc.c        \
                       src/gmr.c           \
+                      src/gmr_registry.cc \
                       src/message.c       \
                       src/message_gop.c   \
                       src/mutex.c         \
@@ -43,7 +44,7 @@ libarmcii_la_SOURCES = $(libarmci_la_SOURCES)
 libarmcii_la_LDFLAGS = $(libarmci_abi_version)
 
 include_HEADERS = src/armci.h src/armcix.h src/message.h src/mp3.h src/armciconf.h
-noinst_HEADERS = src/armci_internals.h src/conflict_tree.h src/debug.h src/gmr.h
+noinst_HEADERS = src/armci_internals.h src/conflict_tree.h src/debug.h src/gmr.h src/gmr_registry.h
 
 bin_PROGRAMS =
 check_PROGRAMS = 
