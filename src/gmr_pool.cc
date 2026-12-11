@@ -298,7 +298,7 @@ int gmr_pool_malloc(void **base_ptrs, armci_size_t size, ARMCI_Group *group)
   pool->unlock();
 
   if (p == NULL && size > 0) {
-    ARMCII_Error("gmr_pool_active: the shared memory pool is exhausted: %lu bytes requested, "
+    ARMCII_Error("gmr_pool_malloc: the shared memory pool is exhausted: %lu bytes requested, "
                  "largest free block is %lu bytes, ARMCI_SHM_LIMIT is %lu bytes\n",
                  (unsigned long) size, (unsigned long) largest,
                  (unsigned long) ARMCII_GLOBAL_STATE.memory_limit);
@@ -345,7 +345,7 @@ int gmr_pool_free(void *ptr, ARMCI_Group *group)
     pool->lock();
     const bool ok = pool->slab.deallocate(ptr);
     pool->unlock();
-    if (!ok) ARMCII_Error("ARMCI_Free: invalid shared pointer %p (not a live allocation, or freed twice)\n", ptr);
+    if (!ok) ARMCII_Error("gmr_pool_free: invalid shared pointer %p (not a live allocation, or freed twice)\n", ptr);
   }
 
   if (ARMCII_GLOBAL_STATE.check_pointers) {
